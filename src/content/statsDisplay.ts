@@ -9,7 +9,7 @@ export class StatsDisplay {
   private trackerElements: { [key: string]: HTMLElement | null } = {
     "total-calls": null,
     "today-earnings": null,
-    "in-call-time": null,
+    "paid-time": null,
     "hourly-rate": null,
     "avg-avail": null,
     "tracker-header": null,
@@ -38,7 +38,7 @@ export class StatsDisplay {
     this.tracker = document.getElementById("tracker");
     this.trackerElements["total-calls"] = document.getElementById("total-calls");
     this.trackerElements["today-earnings"] = document.getElementById("today-earnings");
-    this.trackerElements["in-call-time"] = document.getElementById("in-call-time");
+    this.trackerElements["paid-time"] = document.getElementById("paid-time");
     this.trackerElements["hourly-rate"] = document.getElementById("hourly-rate");
     this.trackerElements["avg-avail"] = document.getElementById("avg-avail");
     this.trackerElements["tracker-header"] = document.getElementById("tracker-header");
@@ -94,8 +94,8 @@ export class StatsDisplay {
       `$${statsToday.totalEarnings.toFixed(2) || 0}`
     );
     this.setText(
-      "in-call-time",
-      dateService.formatDuration(statsToday.totalTime || 0)
+      "paid-time",
+      dateService.formatDuration(statsToday.totalPaidMinutes * 60 || 0)
     );
     this.setText(
       "hourly-rate",

@@ -24,8 +24,8 @@ export const CallsSection = ({calls} : {calls: Call[]}) => {
                     <p className="stat-label">Earned</p>
                   </div>
                   <div className="stat">
-                    <h1 className="stat-value">{dateService.formatDuration(stats.totalTime) || "-"}</h1>
-                    <p className="stat-label">In-Call Time</p>
+                    <h1 className="stat-value">{dateService.formatDuration(stats.totalPaidMinutes * 60) || "-"}</h1>
+                    <p className="stat-label">Paid Time</p>
                   </div>
                   <div className="stat">
                     <h1 className="stat-value">${stats.avgHourlyRate.toFixed(2)}</h1>

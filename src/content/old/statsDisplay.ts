@@ -47,7 +47,7 @@ const updateStats = async () => {
 
     const totalCallsEl = document.getElementById('total-calls');
     const todayEarningsEl = document.getElementById('today-earnings');
-    const inCallTimeEl = document.getElementById('in-call-time');
+    const paidTimeEl = document.getElementById('paid-time');
     const hourlyRateEl = document.getElementById('hourly-rate');
     const avgAvailEl = document.getElementById('avg-avail');
 
@@ -57,8 +57,8 @@ const updateStats = async () => {
     if (todayEarningsEl) {
         todayEarningsEl.textContent = `$${statsToday.totalEarnings.toFixed(2) || 0}`;
     }
-    if (inCallTimeEl) {
-        inCallTimeEl.textContent = `${dateService.formatDuration(statsToday.totalTime || 0)}`;
+    if (paidTimeEl) {
+        paidTimeEl.textContent = `${dateService.formatDuration(statsToday.totalPaidMinutes * 60 || 0)}`;
     }
     if (hourlyRateEl) {
         hourlyRateEl.textContent = `$${statsToday.avgHourlyRate.toFixed(2) || 0}`;

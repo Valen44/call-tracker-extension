@@ -90,15 +90,16 @@ const calculateStats = (calls: Call[]) : CallStats => {
     const totalCalls = calls.length;
     const totalEarnings = calls.reduce((sum, call) => sum + (call.earnings || 0), 0);
     const totalDuration = calls.reduce((sum, call) => sum + (call.duration || 0), 0);
+    const totalPaidMinutes = calls.reduce((sum, call) => sum + (call.paidMinutes || 0), 0);
     const totalAvail = calls.reduce((sum, call) => call.available ? sum + call.available : sum + 0, 0);
-    const avgHourlyRate = totalEarnings / ((totalDuration + totalAvail) / 3600) || 0.0;
+    const avgHourlyRate = totalEarnings / ((totalPaidMinutes / 60) + (totalAvail / 3600)) || 0.0;
     const avgCallTime = Math.round(totalDuration / totalCalls) || 0;
     const avgAvailableTime = Math.round(totalAvail / totalCalls) || 0;
 
     return {
         totalCalls: totalCalls,
         totalEarnings: totalEarnings,
-        totalTime: totalDuration,
+        totalPaidMinutes: totalPaidMinutes,
         avgHourlyRate: avgHourlyRate,
         avgCallTime: avgCallTime,
         avgAvailableTime: avgAvailableTime

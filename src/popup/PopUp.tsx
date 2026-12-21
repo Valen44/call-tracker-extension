@@ -18,7 +18,7 @@ export const PopUp = () => {
   const [portalStats, setPortalStats] = useState<CallStats>({
     totalCalls: 0,
     totalEarnings: 0.0,
-    totalTime: 0,
+    totalPaidMinutes: 0,
     avgHourlyRate: 0.0,
     avgCallTime: 0.0,
     avgAvailableTime: 0.0,

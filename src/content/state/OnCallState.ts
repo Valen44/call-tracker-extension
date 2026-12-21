@@ -81,6 +81,7 @@ export class OnCallState extends BaseState {
       company: this.manager.config.companyName,
       startTime: startTime.toISOString(),
       endTime: undefined,
+      paidMinutes: 0,
       duration: 0,
       earnings: undefined,
       status: "onGoing",
@@ -123,6 +124,7 @@ export class OnCallState extends BaseState {
     this.currentCall.endTime = endTime.toISOString();
     this.currentCall.duration = seconds;
     this.currentCall.earnings = earnings;
+    this.currentCall.paidMinutes = minutes;
 
     if (callFinished) {
       this.currentCall.status = (isCallValid) ? "serviced" : "notServiced";

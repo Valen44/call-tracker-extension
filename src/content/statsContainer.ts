@@ -14,8 +14,8 @@ const HTML = `
         <p class="stat-label">Today</p>
       </div>
       <div class="stat">
-        <h1 id="in-call-time" class="stat-value">0h 00m</h1>
-        <p class="stat-label">In-Call Time</p>
+        <h1 id="paid-time" class="stat-value">0h 00m</h1>
+        <p class="stat-label">Paid Time</p>
       </div>
       <div class="stat">
         <h1 id="hourly-rate" class="stat-value">$0.00</h1>

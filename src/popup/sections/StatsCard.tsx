@@ -10,8 +10,8 @@ export const StatsCard = ({stats, todayTotalEarnings}: {stats: CallStats, todayT
           <p className="stat-label"># Calls</p>
         </div>
         <div className="stat">
-          <h1 className="stat-value">{dateService.formatDuration(stats.totalTime) || "-"}</h1>
-          <p className="stat-label">In-Call Time</p>
+          <h1 className="stat-value">{dateService.formatDuration(stats.totalPaidMinutes * 60) || "-"}</h1>
+          <p className="stat-label">Paid Time</p>
         </div>
         <div className="stat">
           <h1 className="stat-value">${stats.totalEarnings.toFixed(2) || "-"}</h1>

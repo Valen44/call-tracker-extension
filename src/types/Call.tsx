@@ -6,6 +6,7 @@ export const CallSchema = z.object({
   startTime: z.string(),
   endTime: z.string().optional(),
   duration: z.number().optional(),
+  paidMinutes: z.number().optional(),
   earnings: z.number().optional(),
   available: z.number().optional(),
   status: z.enum(["onGoing", "serviced", "notServiced"]),
@@ -31,7 +32,7 @@ export type Call = z.infer<typeof CallSchema>;
 export type CallStats = {
     totalCalls: number,
     totalEarnings: number,
-    totalTime: number,
+    totalPaidMinutes: number,
     avgHourlyRate: number,
     avgCallTime: number,
     avgAvailableTime: number

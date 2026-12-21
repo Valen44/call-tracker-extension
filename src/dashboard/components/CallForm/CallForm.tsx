@@ -28,6 +28,7 @@ const callSchema = z
     startTime: z.date({ message: "You must choose a start time" }),
     endTime: z.date().optional(),
     duration: z.number().optional(),
+    paidMinutes: z.number().optional(),
     earnings: z.number().optional(),
     available: z.number().optional(),
     status: z.enum(["onGoing", "serviced", "notServiced"]),
@@ -82,6 +83,7 @@ export const CallForm = ({ call, onClose, type }: CallFormProps) => {
       startTime: values.startTime.toISOString(),
       endTime: values.endTime ? values.endTime.toISOString() : undefined,
       duration: durationInSeconds ?? undefined,
+      paidMinutes: paidMinutes ?? undefined,
       earnings: values.status === "notServiced" ? 0 : earnings ?? undefined,
       available: values.available ?? undefined,
       status: values.status,
@@ -100,6 +102,7 @@ export const CallForm = ({ call, onClose, type }: CallFormProps) => {
   };
 
   const [durationInSeconds, setDurationInSeconds] = useState<number | null>(null);
+  const [paidMinutes, setPaidMinutes] = useState<number | null>(null);
   const [earnings, setEarnings] = useState<number | null>(null);
 
   const [companyList, setCompanyList] = useState<string[]>([]);
@@ -125,12 +128,14 @@ export const CallForm = ({ call, onClose, type }: CallFormProps) => {
         const { seconds, minutes } = dateService.calculateDuration(new Date(start), new Date(end), rounding);
 
         setDurationInSeconds(seconds >= 0 ? seconds : null);
+        setPaidMinutes(minutes >= 0 ? minutes : null);
         if (status !== "notServiced") {
           const earnings = minutes * (rate ?? 0);
           setEarnings(parseFloat(earnings.toFixed(2)));
         } else setEarnings(0);
       } else {
         setDurationInSeconds(null);
+        setPaidMinutes(null);
         setEarnings(null);
       }
 
