@@ -1,72 +1,84 @@
-import { useState } from 'react'
+import { useContext, useState } from "react";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Button } from "@/components/ui/button";
-import { MoreHorizontal } from "lucide-react";
-import { CallDialog } from '@/dashboard/components/CallForm/CallDialog';
-import type { Call } from '@/types/Call';
-import callService from '@/services/callService';
-import { useContext } from 'react';
-import { CallContext } from '@/dashboard/context/CallContext';
-import { toast } from 'sonner';
-import { DeleteDialog } from '../DeleteDialog';
+import { MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import { CallDialog } from "@/dashboard/components/CallForm/CallDialog";
+import type { Call } from "@/types/Call";
+import callService from "@/services/callService";
+import { CallContext } from "@/dashboard/context/CallContext";
+import { toast } from "sonner";
+import { DeleteDialog } from "../DeleteDialog";
 
-export const ActionsDropDown = ({call} : {call : Call}) => {
+export const ActionsDropDown = ({ call }: { call: Call }) => {
+  const [openDeleteDialog, setOpenDeleteDialog] = useState<boolean>(false);
+  const [openEditDialog, setOpenEditDialog] = useState<boolean>(false);
+  const { reloadTable } = useContext(CallContext);
 
-    const [openDeleteDialog, setOpenDeleteDialog] = useState<boolean>(false);
-    const [openEditDialog, setOpenEditDialog] = useState<boolean>(false);
-
-    const { reloadTable } = useContext(CallContext);
-
-    const handleDelete = async () => {
-      try {
-        await callService.deleteCall(call.id);
-        reloadTable();
-        toast.success("Call deleted successfully!");
-      } catch (error) {
-        toast.error("Error while deleting call");
-        console.error("Error while deleting call", error);
-      }
-    };
+  const handleDelete = async () => {
+    try {
+      await callService.deleteCall(call.id);
+      reloadTable();
+      toast.success("Call deleted");
+    } catch (error) {
+      toast.error("Couldn't delete call");
+      console.error("Error while deleting call", error);
+    }
+  };
 
   return (
-    <div className="">
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" className="h-8 w-8 p-0">
-              <span className="sr-only">Open menu</span>
-              <MoreHorizontal className="h-4 w-4" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem
-              onClick={() => setOpenEditDialog(!openEditDialog)}
-            >
-              Edit
-              </DropdownMenuItem>
+    <div className="flex items-center gap-1">
+      {call.status === "onGoing" && (
+        <button
+          type="button"
+          onClick={() => setOpenEditDialog(true)}
+          className="rounded-md bg-warn/15 px-2 py-1 text-[11.5px] font-medium text-ink ring-1 ring-inset ring-warn/30 hover:bg-warn/25 transition-colors whitespace-nowrap"
+        >
+          Resolve
+        </button>
+      )}
 
-            <DropdownMenuItem
-              className="text-destructive"
-              onClick={() => setOpenDeleteDialog(!openDeleteDialog)}
-            >
-              Delete
-            </DropdownMenuItem>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <button
+            type="button"
+            className="grid size-7 place-items-center rounded-md text-muted-ink hover:bg-soft hover:text-ink transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+            aria-label="Call actions"
+          >
+            <MoreHorizontal className="size-4" />
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-36">
+          <DropdownMenuItem onClick={() => setOpenEditDialog(true)}>
+            <Pencil className="size-3.5 mr-2 text-muted-ink" />
+            Edit
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            className="text-down focus:text-down"
+            onClick={() => setOpenDeleteDialog(true)}
+          >
+            <Trash2 className="size-3.5 mr-2" />
+            Delete
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
 
-          </DropdownMenuContent>
-        </DropdownMenu>
-
-        <DeleteDialog
-          open={openDeleteDialog}
-          onOpenChange={setOpenDeleteDialog}
-          title="Delete Call"
-          description={`Are you sure you want to delete this call? This action cannot be undone.`}
-          onConfirm={handleDelete}
-        />
-        <CallDialog open={openEditDialog} onOpenChange={setOpenEditDialog} call={call} type="edit" />
+      <DeleteDialog
+        open={openDeleteDialog}
+        onOpenChange={setOpenDeleteDialog}
+        title="Delete call"
+        description="This removes the call record permanently."
+        onConfirm={handleDelete}
+      />
+      <CallDialog
+        open={openEditDialog}
+        onOpenChange={setOpenEditDialog}
+        call={call}
+        type="edit"
+      />
     </div>
-  )
-}
+  );
+};

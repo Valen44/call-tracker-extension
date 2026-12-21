@@ -1,109 +1,93 @@
-import { type Table } from "@tanstack/react-table"
-import {
-  ChevronLeft,
-  ChevronRight,
-  ChevronsLeft,
-  ChevronsRight,
-  Plus
-} from "lucide-react"
-
-import { Button } from "@/components/ui/button"
+import { type Table } from "@tanstack/react-table";
+import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from "lucide-react";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select"
-import { CallDialog } from "../CallForm/CallDialog"
-import { useState } from "react"
+} from "@/components/ui/select";
 
 interface DataTablePaginationProps<TData> {
-  table: Table<TData>
+  table: Table<TData>;
 }
 
 export function DataTablePagination<TData>({
   table,
 }: DataTablePaginationProps<TData>) {
-
-  const [openCreateDialog, setOpenCreateDialog] = useState<boolean>(false);
+  const totalRows = table.getFilteredRowModel().rows.length;
+  const pageIndex = table.getState().pagination.pageIndex;
+  const pageCount = Math.max(1, table.getPageCount());
 
   return (
-    <div className="flex items-center justify-end px-2">
-      <div className="flex items-center space-x-6 lg:space-x-8">
-        
-        <Button type="button" variant={"outline"} onClick={() => setOpenCreateDialog(!openCreateDialog)}>
-          <Plus/> Call
-        </Button>
-        <CallDialog open={openCreateDialog} onOpenChange={setOpenCreateDialog} type="create" />
+    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-4 py-2.5 text-[12.5px]">
+      <div className="tnum text-muted-ink">
+        {totalRows} {totalRows === 1 ? "call" : "calls"}
+      </div>
 
-        <div className="flex items-center space-x-2">
-          <p className="text-sm font-medium">Rows per page</p>
+      <div className="flex items-center gap-4">
+        <div className="flex items-center gap-2">
+          <span className="text-muted-ink hidden sm:inline">Rows</span>
           <Select
             value={`${table.getState().pagination.pageSize}`}
-            onValueChange={(value) => {
-              table.setPageSize(Number(value))
-            }}
+            onValueChange={(value) => table.setPageSize(Number(value))}
           >
-            <SelectTrigger className="h-8 w-[70px]">
+            <SelectTrigger className="h-7 w-[64px] rounded-md border-line bg-card text-[12px] tnum">
               <SelectValue placeholder={table.getState().pagination.pageSize} />
             </SelectTrigger>
             <SelectContent side="top">
-              {[10, 20, 25, 30, 40, 50].map((pageSize) => (
-                <SelectItem key={pageSize} value={`${pageSize}`}>
+              {[10, 20, 30, 50].map((pageSize) => (
+                <SelectItem key={pageSize} value={`${pageSize}`} className="tnum">
                   {pageSize}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
         </div>
-        <div className="flex w-[100px] items-center justify-center text-sm font-medium">
-          Page {table.getState().pagination.pageIndex + 1} of{" "}
-          {table.getPageCount()}
-        </div>
-        <div className="flex items-center space-x-2">
-          <Button
-            variant="outline"
-            size="icon"
-            className="hidden size-8 lg:flex"
+
+        <span className="tnum text-ink-2 whitespace-nowrap">
+          Page {pageIndex + 1} of {pageCount}
+        </span>
+
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            className="hidden sm:grid size-7 place-items-center rounded-md border border-line bg-card text-ink-2 hover:bg-soft hover:text-ink disabled:opacity-35 transition-colors"
             onClick={() => table.setPageIndex(0)}
             disabled={!table.getCanPreviousPage()}
+            aria-label="First page"
           >
-            <span className="sr-only">Go to first page</span>
-            <ChevronsLeft />
-          </Button>
-          <Button
-            variant="outline"
-            size="icon"
-            className="size-8"
+            <ChevronsLeft className="size-3.5" />
+          </button>
+          <button
+            type="button"
+            className="grid size-7 place-items-center rounded-md border border-line bg-card text-ink-2 hover:bg-soft hover:text-ink disabled:opacity-35 transition-colors"
             onClick={() => table.previousPage()}
             disabled={!table.getCanPreviousPage()}
+            aria-label="Previous page"
           >
-            <span className="sr-only">Go to previous page</span>
-            <ChevronLeft />
-          </Button>
-          <Button
-            variant="outline"
-            size="icon"
-            className="size-8"
+            <ChevronLeft className="size-3.5" />
+          </button>
+          <button
+            type="button"
+            className="grid size-7 place-items-center rounded-md border border-line bg-card text-ink-2 hover:bg-soft hover:text-ink disabled:opacity-35 transition-colors"
             onClick={() => table.nextPage()}
             disabled={!table.getCanNextPage()}
+            aria-label="Next page"
           >
-            <span className="sr-only">Go to next page</span>
-            <ChevronRight />
-          </Button>
-          <Button
-            variant="outline"
-            size="icon"
-            className="hidden size-8 lg:flex"
+            <ChevronRight className="size-3.5" />
+          </button>
+          <button
+            type="button"
+            className="hidden sm:grid size-7 place-items-center rounded-md border border-line bg-card text-ink-2 hover:bg-soft hover:text-ink disabled:opacity-35 transition-colors"
             onClick={() => table.setPageIndex(table.getPageCount() - 1)}
             disabled={!table.getCanNextPage()}
+            aria-label="Last page"
           >
-            <span className="sr-only">Go to last page</span>
-            <ChevronsRight />
-          </Button>
+            <ChevronsRight className="size-3.5" />
+          </button>
         </div>
       </div>
     </div>
-  )
+  );
 }

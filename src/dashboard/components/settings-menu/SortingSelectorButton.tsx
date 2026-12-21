@@ -1,58 +1,56 @@
-import React from 'react'
-import { ArrowDown, ArrowUp } from "lucide-react"
-import { Button } from '@/components/ui/button'
-import { cn } from '@/lib/utils'
-
+import React from "react";
+import { ArrowDown, ArrowUp } from "lucide-react";
+import { cn } from "@/lib/utils";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-} from "@/components/ui/tooltip"
+} from "@/components/ui/tooltip";
 
 type SortingSelectorButtonProps = {
   valueState: ["asc" | "desc", React.Dispatch<React.SetStateAction<"asc" | "desc">>];
-}
+};
 
 export const SortingSelectorButton = ({ valueState }: SortingSelectorButtonProps) => {
   const [value, setValue] = valueState;
 
   return (
-    <div className="flex items-stretch">
+    <div className="inline-flex h-8 items-center rounded-lg bg-soft p-0.5 border border-line">
       <Tooltip>
-        <TooltipTrigger>
-          <Button
+        <TooltipTrigger asChild>
+          <button
+            type="button"
+            aria-label="Oldest calls first"
+            aria-pressed={value === "asc"}
             onClick={() => setValue("asc")}
-            variant={"outline"}
             className={cn(
-              "rounded-r-none settings-btn",
-              value === 'asc' && '!bg-accent-foreground !text-accent'
+              "inline-flex h-full w-9 items-center justify-center rounded-[6px] transition-colors",
+              value === "asc" ? "bg-card text-ink shadow-xs" : "text-muted-ink hover:text-ink"
             )}
           >
-            <ArrowUp />
-          </Button>
+            <ArrowUp className="size-3.5" />
+          </button>
         </TooltipTrigger>
-        <TooltipContent>
-          <p>Oldest calls first</p>
-        </TooltipContent>
+        <TooltipContent>Oldest first</TooltipContent>
       </Tooltip>
 
       <Tooltip>
-        <TooltipTrigger>
-          <Button
+        <TooltipTrigger asChild>
+          <button
+            type="button"
+            aria-label="Newest calls first"
+            aria-pressed={value === "desc"}
             onClick={() => setValue("desc")}
-            variant={"outline"}
             className={cn(
-              "rounded-l-none settings-btn",
-              value === 'desc' && '!bg-accent-foreground !text-accent'
+              "inline-flex h-full w-9 items-center justify-center rounded-[6px] transition-colors",
+              value === "desc" ? "bg-card text-ink shadow-xs" : "text-muted-ink hover:text-ink"
             )}
           >
-            <ArrowDown />
-          </Button>
+            <ArrowDown className="size-3.5" />
+          </button>
         </TooltipTrigger>
-        <TooltipContent>
-          <p>Newest calls first</p>
-        </TooltipContent>
+        <TooltipContent>Newest first</TooltipContent>
       </Tooltip>
     </div>
-  )
-}
+  );
+};

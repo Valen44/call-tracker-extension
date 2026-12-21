@@ -45,18 +45,20 @@ export const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(
     );
 
     const handleIncrement = useCallback(() => {
-      setValue((prev) =>
-        prev === undefined ? stepper ?? 1 : Math.min(prev + (stepper ?? 1), max)
-      );
-    }, [stepper, max]);
+      setValue((prev) => {
+        const next = prev === undefined ? stepper ?? 1 : Math.min(prev + (stepper ?? 1), max);
+        onValueChange?.(next);
+        return next;
+      });
+    }, [stepper, max, onValueChange]);
 
     const handleDecrement = useCallback(() => {
-      setValue((prev) =>
-        prev === undefined
-          ? -(stepper ?? 1)
-          : Math.max(prev - (stepper ?? 1), min)
-      );
-    }, [stepper, min]);
+      setValue((prev) => {
+        const next = prev === undefined ? Math.max(0, min) : Math.max(prev - (stepper ?? 1), min);
+        onValueChange?.(next);
+        return next;
+      });
+    }, [stepper, min, onValueChange]);
 
     useEffect(() => {
       const handleKeyDown = (e: KeyboardEvent) => {

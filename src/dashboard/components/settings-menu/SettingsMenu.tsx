@@ -19,6 +19,7 @@ import { ChevronsUpDown, Settings } from "lucide-react";
 import { useContext, useEffect, useState } from "react";
 
 import { ThemeSelectorButton } from "./ThemeSelectorButton";
+import { SortingSelectorButton } from "./SortingSelectorButton";
 
 import settingsService, {
   type Appearence,
@@ -27,7 +28,6 @@ import settingsService, {
 } from "@/services/settingsService";
 import setThemeFromSettings from "@/services/themeService";
 import { toast } from "sonner";
-import { SortingSelectorButton } from "./SortingSelectorButton";
 
 import { CallContext } from "@/dashboard/context/CallContext";
 import callService from "@/services/callService";
@@ -36,7 +36,20 @@ import { CompanyArraySchema, type Company } from "@/types/Company";
 import { CallArraySchema } from "@/types/Call";
 import { ZodError } from "zod";
 
-export const SettingsMenu = () => {
+export const SettingsMenu = ({
+  open: controlledOpen,
+  onOpenChange,
+}: {
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+}) => {
+  const [internalOpen, setInternalOpen] = useState<boolean>(false);
+  const openSettings = controlledOpen ?? internalOpen;
+  const setOpenSettings = (val: boolean) => {
+    setInternalOpen(val);
+    onOpenChange?.(val);
+  };
+
   const [dashboardTheme, setDashboardTheme] = useState<Appearence>(
     defaultSettings.appearence.dashboard
   );
@@ -47,20 +60,22 @@ export const SettingsMenu = () => {
     defaultSettings.callSorting
   );
   const [goal, setGoal] = useState<number | undefined>(undefined);
+  const [monthlyGoal, setMonthlyGoal] = useState<number | undefined>(undefined);
 
   const [portalConfig, setPortalConfig] = useState<Company[]>([]);
   const [reloadRateInputs, setReloadRateInputs] = useState<boolean>(true);
-  const [openSettings, setOpenSettings] = useState<boolean>(false);
   const [openDeleteDialog, setOpenDeleteDialog] = useState<boolean>(false);
 
   const { reloadTable } = useContext(CallContext);
 
   useEffect(() => {
+    if (!openSettings) return;
     settingsService.loadSettings().then((settings) => {
       setDashboardTheme(settings.appearence.dashboard);
       setPopupTheme(settings.appearence.popup);
       setCallSorting(settings.callSorting);
       setGoal(settings.goal ?? undefined);
+      setMonthlyGoal(settings.monthlyGoal ?? undefined);
     });
 
     settingsService.loadPortalsConfig().then((config) => {
@@ -69,45 +84,48 @@ export const SettingsMenu = () => {
   }, [openSettings]);
 
   const handleSubmit = async () => {
-
-    const goalValue = goal === 0 ? undefined : goal;
+    const goalValue = !goal || goal <= 0 ? undefined : goal;
+    const monthlyGoalValue = !monthlyGoal || monthlyGoal <= 0 ? undefined : monthlyGoal;
 
     const settings: ExtensionSettings = {
       appearence: {
         dashboard: dashboardTheme,
         popup: popupTheme,
       },
-      callSorting: callSorting,
+      callSorting,
       goal: goalValue,
+      monthlyGoal: monthlyGoalValue,
     };
 
     try {
       await settingsService.saveSettings(settings);
       await settingsService.savePortalsConfig(portalConfig);
-      toast.success("Settings saved!");
+      toast.success("Settings saved");
     } catch (error) {
-      toast.error("Error while saving settings");
+      toast.error("Couldn't save settings");
       console.error("Error while saving settings", error);
     }
 
-    //await settingsService.saveSettings(settings);
     await setThemeFromSettings("dashboard");
     window.dispatchEvent(new CustomEvent("settingsUpdated"));
+    reloadTable();
   };
 
   const handleBackupCalls = async () => {
     try {
       const callsToBackup = await callService.exportCalls();
-      const blob = new Blob([JSON.stringify(callsToBackup)], { type: 'application/json' });
+      const blob = new Blob([JSON.stringify(callsToBackup, null, 2)], {
+        type: "application/json",
+      });
       const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
+      const a = document.createElement("a");
       a.href = url;
-      a.download = 'call_backup.json';
+      a.download = "call_backup.json";
       a.click();
       URL.revokeObjectURL(url);
-      toast.success("Calls backed up successfully!");
+      toast.success("Calls exported");
     } catch (error) {
-      toast.error("Error while backing up calls");
+      toast.error("Couldn't export calls");
       console.error("Error while backing up calls", error);
     }
   };
@@ -119,59 +137,68 @@ export const SettingsMenu = () => {
     const reader = new FileReader();
     reader.onload = async (e) => {
       try {
-        const callsToImport = CallArraySchema.parse(JSON.parse(e.target?.result as string));
-        const { skippedCount, totalCallsToImport } = await callService.importCalls(callsToImport);
+        const callsToImport = CallArraySchema.parse(
+          JSON.parse(e.target?.result as string)
+        );
+        const { skippedCount, totalCallsToImport } =
+          await callService.importCalls(callsToImport);
 
         if (skippedCount === totalCallsToImport) {
-          toast.warning("None of the calls were imported (check browser's console).");
+          toast.warning("No new calls were imported");
         } else if (skippedCount > 0) {
-          toast.warning(`Calls imported successfully but ${skippedCount} were skipped (check browser's console).`);
+          toast.warning(`Imported with ${skippedCount} skipped`);
         } else {
-          toast.success("Calls imported successfully!");
+          toast.success("Calls restored");
         }
 
         reloadTable();
-
       } catch (error) {
         if (error instanceof ZodError) {
           toast.error("Invalid backup file format");
           console.warn("Zod validation errors:", error.issues);
         } else {
-          toast.error("Error while restoring calls");
+          toast.error("Couldn't restore calls");
           console.warn(error);
         }
+      } finally {
+        event.target.value = "";
       }
     };
     reader.readAsText(file);
   };
 
-  const handleImportPortalConfig = async (event: React.ChangeEvent<HTMLInputElement>) => {
+  const handleImportPortalConfig = async (
+    event: React.ChangeEvent<HTMLInputElement>
+  ) => {
     const file = event.target.files?.[0];
     if (!file) return;
 
     const reader = new FileReader();
     reader.onload = async (e) => {
       try {
-        const configToImport = CompanyArraySchema.parse(JSON.parse(e.target?.result as string));
+        const configToImport = CompanyArraySchema.parse(
+          JSON.parse(e.target?.result as string)
+        );
 
         await settingsService.savePortalsConfig(configToImport);
         setPortalConfig(configToImport);
-
-        toast.success("Portal config imported successfully!");
+        toast.success("Portal config imported");
 
         setReloadRateInputs(false);
         setTimeout(() => setReloadRateInputs(true), 1);
 
+        window.dispatchEvent(new CustomEvent("settingsUpdated"));
         reloadTable();
-
       } catch (error) {
         if (error instanceof ZodError) {
-          toast.error("Invalid backup file format");
+          toast.error("Invalid config file format");
           console.warn("Zod validation errors:", error.issues);
         } else {
-          toast.error("Error while importing config");
+          toast.error("Couldn't import portal config");
           console.warn(error);
         }
+      } finally {
+        event.target.value = "";
       }
     };
     reader.readAsText(file);
@@ -180,165 +207,247 @@ export const SettingsMenu = () => {
   const handleDeleteAllCalls = async () => {
     try {
       await callService.deleteAllCalls();
-      toast.success("All calls deleted successfully!");
+      toast.success("All calls deleted");
       reloadTable();
     } catch (error) {
-      toast.error("Error while deleting calls");
+      toast.error("Couldn't delete calls");
       console.error("Error while deleting calls", error);
     }
   };
 
   return (
     <>
-      <Button variant={"outline"} onClick={() => setOpenSettings(!openSettings)}>
-        <Settings />
-      </Button>
+      <button
+        type="button"
+        onClick={() => setOpenSettings(true)}
+        aria-label="Open settings"
+        title="Settings"
+        className="inline-flex size-8 items-center justify-center rounded-lg border border-line bg-card text-ink-2 shadow-card transition-colors hover:bg-soft hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+      >
+        <Settings className="size-4" strokeWidth={1.5} />
+      </button>
 
-      <Sheet open={openSettings} onOpenChange={() => setOpenSettings(!openSettings)}>
-        <SheetContent className="p-3">
-          <SheetHeader>
-            <div className="flex items-center gap-2 justify-start">
-              <Settings />
-              <SheetTitle className="text-2xl font-bold">Settings</SheetTitle>
+      <Sheet open={openSettings} onOpenChange={setOpenSettings}>
+        <SheetContent className="bg-card border-l border-line p-0 flex flex-col">
+          <SheetHeader className="border-b border-line px-5 py-4">
+            <div className="flex items-center gap-2">
+              <Settings className="size-4 text-muted-ink" strokeWidth={1.6} />
+              <SheetTitle className="text-[16px] font-semibold text-ink">
+                Settings
+              </SheetTitle>
             </div>
+            <SheetDescription className="sr-only">
+              Appearance, goal, portal rates, and backup options
+            </SheetDescription>
           </SheetHeader>
-          <SheetDescription></SheetDescription>
 
-          <div className="flex flex-col justify-between h-full">
-            <div className="space-y-6">
-              <section>
-                <div className="px-4 flex justify-between gap-6 mb-3">
-                  <Label className="text-nowrap">Dashboard theme</Label>
-                  <ThemeSelectorButton valueState={[dashboardTheme, setDashboardTheme]} />
-                </div>
-                <div className="px-4 flex justify-between gap-6 mb-3">
-                  <Label className="text-nowrap">Popup theme</Label>
-                  <ThemeSelectorButton valueState={[popupTheme, setPopupTheme]} />
-                </div>
-                <div className="px-4 flex justify-between gap-6 mb-3">
-                  <Label className="text-nowrap">Call Sorting by Start Time</Label>
-                  <SortingSelectorButton valueState={[callSorting, setCallSorting]} />
-                </div>
+          <div className="flex-1 overflow-y-auto px-5 py-4 space-y-5">
+            <section className="space-y-3.5">
+              <h3 className="text-[11.5px] font-medium uppercase tracking-wider text-muted-ink">
+                Preferences
+              </h3>
 
-                <div className="px-4 flex justify-between gap-6 mb-3">
-                  <Label className="text-nowrap">Daily goal</Label>
-                  <div className="w-[50%]">
-                    <NumberInput
-                      suffix=" USD"
-                      prefix="$"
-                      min={0}
-                      max={500}
-                      stepper={1}
-                      decimalScale={0}
-                      defaultValue={goal ?? undefined}
-                      onValueChange={(e) => {setGoal(e)}}
-                    ></NumberInput>
-                  </div>
-                </div>
-              </section>
+              <div className="flex items-center justify-between gap-4">
+                <Label className="text-[13px] text-ink-2">Dashboard theme</Label>
+                <ThemeSelectorButton valueState={[dashboardTheme, setDashboardTheme]} />
+              </div>
 
-              <section>
-                <Collapsible className="px-4">
+              <div className="flex items-center justify-between gap-4">
+                <Label className="text-[13px] text-ink-2">Popup theme</Label>
+                <ThemeSelectorButton valueState={[popupTheme, setPopupTheme]} />
+              </div>
+
+              <div className="flex items-center justify-between gap-4">
+                <Label className="text-[13px] text-ink-2">Call sort order</Label>
+                <SortingSelectorButton valueState={[callSorting, setCallSorting]} />
+              </div>
+
+              <div className="flex items-center justify-between gap-4">
+                <Label className="text-[13px] text-ink-2">Daily goal</Label>
+                <div className="w-[150px]">
+                  <NumberInput
+                    suffix=" USD"
+                    prefix="$"
+                    min={0}
+                    max={5000}
+                    stepper={5}
+                    decimalScale={0}
+                    value={goal}
+                    onValueChange={(e) => setGoal(e)}
+                  />
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between gap-4">
+                <Label className="text-[13px] text-ink-2">Monthly goal</Label>
+                <div className="w-[150px]">
+                  <NumberInput
+                    suffix=" USD"
+                    prefix="$"
+                    min={0}
+                    max={50000}
+                    stepper={50}
+                    decimalScale={0}
+                    value={monthlyGoal}
+                    onValueChange={(e) => setMonthlyGoal(e)}
+                  />
+                </div>
+              </div>
+            </section>
+
+            <div className="h-px bg-line" />
+
+            <section>
+              <Collapsible defaultOpen>
+                <CollapsibleTrigger asChild>
+                  <button
+                    type="button"
+                    className="flex w-full items-center justify-between py-1 text-left"
+                  >
+                    <h3 className="text-[11.5px] font-medium uppercase tracking-wider text-muted-ink">
+                      Portal rates
+                    </h3>
+                    <ChevronsUpDown className="size-3.5 text-muted-ink" />
+                  </button>
+                </CollapsibleTrigger>
+                <CollapsibleContent className="pt-3 space-y-3">
                   <div className="flex items-center justify-between gap-4">
-                    <h1 className="text-lg font-semibold">Portal Config</h1>
-                    <CollapsibleTrigger>
-                      <Button variant="ghost" size="icon" className="size-8">
-                        <ChevronsUpDown />
-                        <span className="sr-only">Toggle</span>
-                      </Button>
-                    </CollapsibleTrigger>
+                    <Label className="text-[13px] text-ink-2">Import config</Label>
+                    <input
+                      type="file"
+                      accept=".json"
+                      onChange={handleImportPortalConfig}
+                      className="hidden"
+                      id="import-portal-config-input"
+                    />
+                    <Label
+                      htmlFor="import-portal-config-input"
+                      className="cursor-pointer inline-flex h-8 items-center rounded-lg border border-line bg-card px-3 text-[12.5px] font-medium text-ink hover:bg-soft transition-colors"
+                    >
+                      Import JSON
+                    </Label>
                   </div>
-                  <CollapsibleContent>
 
-                    <div className="px-4 flex justify-between gap-6 mb-2 items-center">
-                      <Label className="text-nowrap">Import Portal Config</Label>
-                      <input type="file" accept=".json" onChange={handleImportPortalConfig} className="hidden" id="restore-button" />
-                      <Label htmlFor="restore-button" className="cursor-pointer px-4 py-2 border border-input bg-background hover:bg-accent  dark:bg-input/30 dark:border-input dark:hover:bg-input/50 hover:text-accent-foreground inline-flex items-center justify-center rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50">
-                        Import
-                      </Label>
-                    </div>
-
-                    {reloadRateInputs && portalConfig.map((company, index) => (
-
-                      <div className="px-4 flex justify-between gap-6 mb-3">
-                        <Label className="text-nowrap">{company.companyName} rate</Label>
-                        <div className="w-[50%]">
+                  {reloadRateInputs &&
+                    portalConfig.map((company, index) => (
+                      <div
+                        key={company.companyName}
+                        className="flex items-center justify-between gap-4"
+                      >
+                        <Label className="inline-flex items-center gap-2 text-[13px] text-ink-2">
+                          <span
+                            aria-hidden
+                            className="size-2 rounded-full"
+                            style={{ backgroundColor: company.color || "var(--brand)" }}
+                          />
+                          {company.companyName} / min
+                        </Label>
+                        <div className="w-[150px]">
                           <NumberInput
                             suffix=" USD"
                             prefix="$"
                             min={0.01}
-                            max={1}
+                            max={10}
                             stepper={0.01}
                             decimalScale={2}
                             defaultValue={company.payRate}
-                            onValueChange={(e) => e && setPortalConfig(prev => {
-                              {
-                                const newConfig = [...prev];
-                                newConfig[index] = {
-                                  ...newConfig[index],
-                                  payRate: e,
-                                };
-                                return newConfig;
-                              }
-                            })}
-                          ></NumberInput>
+                            onValueChange={(e) => {
+                              if (!e) return;
+                              setPortalConfig((prev) => {
+                                const next = [...prev];
+                                next[index] = { ...next[index], payRate: e };
+                                return next;
+                              });
+                            }}
+                          />
                         </div>
                       </div>
                     ))}
+                </CollapsibleContent>
+              </Collapsible>
+            </section>
 
-                  </CollapsibleContent>
-                </Collapsible>
-              </section>
+            <div className="h-px bg-line" />
 
-            </div>
-
-
-            <Collapsible className="px-4">
-              <div className="flex items-center justify-between gap-4">
-                <h1 className="text-lg font-semibold">Backup and Restore</h1>
-                <CollapsibleTrigger>
-                  <Button variant="ghost" size="icon" className="size-8">
-                    <ChevronsUpDown />
-                    <span className="sr-only">Toggle</span>
-                  </Button>
+            <section>
+              <Collapsible>
+                <CollapsibleTrigger asChild>
+                  <button
+                    type="button"
+                    className="flex w-full items-center justify-between py-1 text-left"
+                  >
+                    <h3 className="text-[11.5px] font-medium uppercase tracking-wider text-muted-ink">
+                      Backup & data
+                    </h3>
+                    <ChevronsUpDown className="size-3.5 text-muted-ink" />
+                  </button>
                 </CollapsibleTrigger>
-              </div>
-              <CollapsibleContent>
-                <div className="px-4 flex justify-between gap-6 mb-2 mt-2 items-center">
-                  <Label className="text-nowrap">Backup Calls</Label>
-                  <Button variant="outline" onClick={handleBackupCalls} >
-                    Backup
-                  </Button>
-                </div>
-                <div className="px-4 flex justify-between gap-6 mb-2 items-center">
-                  <Label className="text-nowrap">Restore Calls</Label>
-                  <input type="file" accept=".json" onChange={handleRestoreCalls} className="hidden" id="restore-button" />
-                  <Label htmlFor="restore-button" className="cursor-pointer px-4 py-2 border border-input bg-background hover:bg-accent  dark:bg-input/30 dark:border-input dark:hover:bg-input/50 hover:text-accent-foreground inline-flex items-center justify-center rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50">
-                    Restore
-                  </Label>
-                </div>
+                <CollapsibleContent className="pt-3 space-y-3">
+                  <div className="flex items-center justify-between gap-4">
+                    <Label className="text-[13px] text-ink-2">Export calls</Label>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="h-8 rounded-lg border-line"
+                      onClick={handleBackupCalls}
+                    >
+                      Export JSON
+                    </Button>
+                  </div>
 
-                <div className="px-4 flex justify-between gap-6 mb-2">
-                  <Label className="text-nowrap">Delete All Calls</Label>
-                  <Button variant="destructive" onClick={() => setOpenDeleteDialog(true)}>Delete All</Button>
-                </div>
+                  <div className="flex items-center justify-between gap-4">
+                    <Label className="text-[13px] text-ink-2">Restore calls</Label>
+                    <input
+                      type="file"
+                      accept=".json"
+                      onChange={handleRestoreCalls}
+                      className="hidden"
+                      id="restore-calls-input"
+                    />
+                    <Label
+                      htmlFor="restore-calls-input"
+                      className="cursor-pointer inline-flex h-8 items-center rounded-lg border border-line bg-card px-3 text-[12.5px] font-medium text-ink hover:bg-soft transition-colors"
+                    >
+                      Import JSON
+                    </Label>
+                  </div>
 
-              </CollapsibleContent>
-            </Collapsible>
-
+                  <div className="flex items-center justify-between gap-4 pt-1">
+                    <Label className="text-[13px] text-down">Delete all calls</Label>
+                    <Button
+                      variant="destructive"
+                      size="sm"
+                      className="h-8 rounded-lg"
+                      onClick={() => setOpenDeleteDialog(true)}
+                    >
+                      Delete all
+                    </Button>
+                  </div>
+                </CollapsibleContent>
+              </Collapsible>
+            </section>
           </div>
 
-
-
-          <SheetFooter>
-            <p className="text-sm text-muted-foreground">Changing the rate will only take effect on future calls after reloading the agent portal</p>
-
-            <SheetClose asChild>
-              <Button type="submit" onClick={() => handleSubmit()}>Save changes</Button>
-            </SheetClose>
-            <SheetClose asChild>
-              <Button variant="outline">Close</Button>
-            </SheetClose>
+          <SheetFooter className="border-t border-line px-5 py-3.5 flex-col gap-2">
+            <p className="text-[11.5px] text-muted-ink">
+              Rate changes apply to new calls after reloading the portal.
+            </p>
+            <div className="flex items-center gap-2 w-full">
+              <SheetClose asChild>
+                <Button variant="outline" className="flex-1 rounded-lg border-line">
+                  Cancel
+                </Button>
+              </SheetClose>
+              <SheetClose asChild>
+                <Button
+                  type="submit"
+                  className="flex-1 rounded-lg bg-ink text-card hover:opacity-90"
+                  onClick={handleSubmit}
+                >
+                  Save changes
+                </Button>
+              </SheetClose>
+            </div>
           </SheetFooter>
         </SheetContent>
       </Sheet>
@@ -346,11 +455,10 @@ export const SettingsMenu = () => {
       <DeleteDialog
         open={openDeleteDialog}
         onOpenChange={setOpenDeleteDialog}
-        title="Delete All Calls"
-        description="Are you sure you want to delete all calls? This action cannot be undone."
+        title="Delete all calls"
+        description="This permanently deletes every recorded call. Export a backup first if needed."
         onConfirm={handleDeleteAllCalls}
       />
-
     </>
   );
 };

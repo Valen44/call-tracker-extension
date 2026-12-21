@@ -9,6 +9,7 @@ export type ExtensionSettings = {
   };
   callSorting: "asc" | "desc";
   goal?: number;
+  monthlyGoal?: number;
 };
 
 export

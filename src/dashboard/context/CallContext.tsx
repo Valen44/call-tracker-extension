@@ -7,6 +7,11 @@ type CallContextType = {
   filterCalls: (filter: filterCallsProps) => void;
   filter: filterCallsProps;
   setFilter: Dispatch<SetStateAction<filterCallsProps>>;
+  colorMap: Record<string, string>;
+  companyNames: string[];
+  goal: number | null;
+  monthlyGoal: number | null;
+  openSettings: () => void;
 };
 
 export const CallContext = createContext<CallContextType>({
@@ -14,4 +19,9 @@ export const CallContext = createContext<CallContextType>({
   filterCalls: () => {},
   filter: { period: "today" },
   setFilter: () => {},
+  colorMap: {},
+  companyNames: [],
+  goal: null,
+  monthlyGoal: null,
+  openSettings: () => {},
 });

@@ -1,101 +1,114 @@
 import type { ColumnDef } from "@tanstack/react-table";
-
-import dateService from "@/services/dateService";
-import settingsService from "@/services/settingsService";
-
 import { type Call } from "@/types/Call";
-
+import { formatDuration, formatTime, formatUsd, toLocalDateKey } from "../../lib/metrics";
+import { StatusBadge } from "../primitives";
 import { ActionsDropDown } from "./ActionsDropDown";
-
 import { DataTableColumnHeader } from "@/components/ui/DataTableColumnHeader";
 
-const colorMap = await settingsService.getCompanyColorMap();
-
-
-export const columns: ColumnDef<Call>[] = [
+export const createColumns = (colorMap: Record<string, string>): ColumnDef<Call>[] => [
   {
     accessorKey: "company",
-    header: ({column}) => ( <DataTableColumnHeader column={column} title="Company" className="pl-4"/> ),
-    cell: ({ row }) => { 
-      const company = row.getValue("company") as string;
-      const color = colorMap[company];
-      return <div className="pl-4 font-bold" style={{ color }}>{company}</div>;
-    },
-  }, 
-  {
-    accessorKey: "date",
-    header: ({column}) => ( <DataTableColumnHeader column={column} title="Date" className="pl-4"/> ),
+    header: ({ column }) => (
+      <DataTableColumnHeader column={column} title="Portal" className="pl-2" />
+    ),
     cell: ({ row }) => {
-      const date = row.getValue("startTime") as string;
-      const formatted = dateService.formatDate(date);
-      return <div className="pl-4">{formatted}</div>;
+      const company = row.getValue("company") as string;
+      const color = colorMap[company] || "var(--brand)";
+      return (
+        <div className="flex items-center gap-2 pl-2">
+          <span
+            aria-hidden
+            className="size-2 shrink-0 rounded-full"
+            style={{ backgroundColor: color }}
+          />
+          <span className="font-medium text-ink truncate max-w-[120px]">{company}</span>
+        </div>
+      );
     },
   },
   {
     accessorKey: "startTime",
-    header: ({column}) => ( <DataTableColumnHeader column={column} title="Start Time" /> ),
+    header: ({ column }) => <DataTableColumnHeader column={column} title="Date & time" />,
     cell: ({ row }) => {
-      const time = row.getValue("startTime") as string;
-      const formatted = dateService.formatTime(time);
-      return <div>{formatted}</div>;
+      const start = row.original.startTime;
+      const end = row.original.endTime;
+      const status = row.original.status;
+      return (
+        <div className="tnum whitespace-nowrap">
+          <span className="text-ink-2">{toLocalDateKey(start)}</span>
+          <span className="mx-2 text-line-strong">·</span>
+          <span className="font-medium text-ink">{formatTime(start)}</span>
+          <span className="mx-1 text-muted-ink">–</span>
+          <span className="text-ink-2">
+            {end && status !== "onGoing" ? formatTime(end) : "now"}
+          </span>
+        </div>
+      );
     },
   },
   {
-    accessorKey: "endTime",
-    header: ({column}) => ( <DataTableColumnHeader column={column} title="End Time"/> ),
-    cell: ({ row }) => {
-      const status = row.original.status;
-      const time = row.getValue("endTime") as string | undefined;
-      const formatted = time && status !== "onGoing" ? dateService.formatTime(time) : "";
-      return <div>{formatted}</div>;
-    },
+    accessorKey: "status",
+    header: ({ column }) => <DataTableColumnHeader column={column} title="Status" />,
+    cell: ({ row }) => <StatusBadge status={row.original.status} compact />,
   },
   {
     accessorKey: "duration",
-    header: ({column}) => ( <DataTableColumnHeader column={column} title="Duration"/> ),
+    header: ({ column }) => (
+      <div className="flex justify-end">
+        <DataTableColumnHeader column={column} title="Duration" />
+      </div>
+    ),
     cell: ({ row }) => {
-      const status = row.original.status;
-      const duration = row.getValue("duration") as number;
-      const formatted = duration && status !== "onGoing" ? dateService.formatDuration(duration) : "";
-      return <div>{formatted}</div>;
+      const { status, duration } = row.original;
+      const formatted = status !== "onGoing" ? formatDuration(duration) : "—";
+      return <div className="text-right tnum text-ink-2">{formatted}</div>;
     },
   },
   {
     accessorKey: "available",
-    header: ({column}) => ( <DataTableColumnHeader column={column} title="Available"/> ),
+    header: ({ column }) => (
+      <div className="flex justify-end">
+        <DataTableColumnHeader column={column} title="Avail" />
+      </div>
+    ),
     cell: ({ row }) => {
-      const available = row.getValue("available") as number;
-      const formatted = available ? dateService.formatDuration(available) : "";
-      return <div>{formatted}</div>;
+      const available = row.original.available;
+      return (
+        <div className="text-right tnum text-muted-ink">
+          {available && available > 0 ? formatDuration(available) : "—"}
+        </div>
+      );
     },
   },
   {
     accessorKey: "earnings",
-    header: ({column}) => ( <DataTableColumnHeader column={column} title="Earnings"/> ),
+    header: ({ column }) => (
+      <div className="flex justify-end">
+        <DataTableColumnHeader column={column} title="Earnings" />
+      </div>
+    ),
     cell: ({ row }) => {
-      const status = row.original.status;
-      const earnings = parseFloat(row.getValue("earnings"));
-      const formatted = !Number.isNaN(earnings) && status !== "onGoing"
-        ? new Intl.NumberFormat("en-US", {
-            style: "currency",
-            currency: "USD",
-          }).format(earnings)
-        : "";
-      
-      if (status === "notServiced")
-        return <div className="text-destructive font-medium">N-S</div>;
-      else return <div className="font-medium">{formatted}</div>;
+      const { status, earnings } = row.original;
+      if (status === "onGoing") {
+        return <div className="text-right tnum text-muted-ink">—</div>;
+      }
+      if (status === "notServiced") {
+        return <div className="text-right tnum text-muted-ink">$0.00</div>;
+      }
+      return (
+        <div className="text-right tnum font-medium text-ink">
+          {formatUsd(earnings ?? 0)}
+        </div>
+      );
     },
   },
   {
     id: "actions",
-    header: () => { return <div className=""></div>},
-    cell: ({ row }) => {
-      const call = row.original;
-
-      return (
-        <ActionsDropDown call={call}/>
-      );
-    },
+    header: () => <span className="sr-only">Actions</span>,
+    cell: ({ row }) => (
+      <div className="flex justify-end">
+        <ActionsDropDown call={row.original} />
+      </div>
+    ),
   },
 ];

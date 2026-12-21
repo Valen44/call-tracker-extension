@@ -1,62 +1,78 @@
 import { type Call } from "@/types/Call";
-import dateUtils from "@/services/dateService";
+import { formatDuration, formatTime, formatUsd } from "@/dashboard/lib/metrics";
+import { StatusBadge } from "@/dashboard/components/primitives";
 
 type CallItemProps = {
   call: Call;
-  roundCorners: "top" | "bottom" | "all";
+  companyColor?: string;
+  showCompany?: boolean;
+  isLast?: boolean;
 };
 
-export const CallItem = ({ call, roundCorners }: CallItemProps) => {
-  const roundCornersClass = () => {
-    let classStr = "";
-
-    if (roundCorners === "top") classStr = "rounded-t-lg";
-    else if (roundCorners === "bottom") classStr = "rounded-b-lg";
-    else if (roundCorners === "all") classStr = "";
-
-    return classStr;
-  };
-
-  const earningsText = () => {
-    let text = "";
-
-    if (call.status === "notServiced") text = "N-S";
-    else if (call.status === "onGoing") text = "ON GOING";
-    else text = `$${call.earnings?.toFixed(2)}`;
-
-    return text;
-  };
+export const CallItem = ({ call, companyColor, showCompany, isLast }: CallItemProps) => {
+  const isOngoing = call.status === "onGoing";
+  const isNotServiced = call.status === "notServiced";
 
   return (
-    <>
+    <div>
       <div
-        className={`bg-accent p-2.5 flex justify-between items-center ${roundCornersClass()} border-b`}
+        className={`flex items-center justify-between gap-3 px-3 py-2 transition-colors hover:bg-soft/70 ${
+          !isLast ? "border-b border-line" : ""
+        }`}
       >
-        <div>
-          <p className="text-base">
-            {dateUtils.formatTime(call.startTime)} -{" "}
-            {call.endTime && call.status !== "onGoing"
-              ? dateUtils.formatTime(call.endTime)
-              : ""}
-          </p>
-          {call.duration ? (
-            <p className="text-muted-foreground text-sm">
-              {call.status !== "onGoing"
-                ? dateUtils.formatDuration(call.duration)
-                : ""}
-            </p>
-          ) : null}
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-1.5">
+            {showCompany && (
+              <span
+                aria-hidden
+                className="size-2 shrink-0 rounded-full"
+                style={{ backgroundColor: companyColor || "var(--brand)" }}
+              />
+            )}
+            <span className="tnum text-[13.5px] font-medium text-ink whitespace-nowrap">
+              {formatTime(call.startTime)}
+              <span className="mx-1 text-muted-ink">–</span>
+              {call.endTime && !isOngoing ? formatTime(call.endTime) : "now"}
+            </span>
+            {(isOngoing || isNotServiced) && <StatusBadge status={call.status} compact />}
+          </div>
+
+          <div className="mt-0.5 flex items-center gap-1.5 text-[12px] text-muted-ink tnum">
+            {showCompany && <span className="truncate">{call.company}</span>}
+            {showCompany ? <span>·</span> : null}
+            {!isOngoing && call.duration ? (
+              <span>{formatDuration(call.duration)}</span>
+            ) : isOngoing ? (
+              <span>In progress</span>
+            ) : (
+              <span>—</span>
+            )}
+          </div>
         </div>
-        <p className="text-lg font-semibold">{`${earningsText()}`}</p>
+
+        <div className="shrink-0 text-right tnum">
+          {isOngoing ? (
+            <span className="text-[13px] text-muted-ink">—</span>
+          ) : isNotServiced ? (
+            <span className="text-[13.5px] font-medium text-muted-ink">$0.00</span>
+          ) : (
+            <span className="text-[14px] font-semibold text-ink">
+              {formatUsd(call.earnings ?? 0)}
+            </span>
+          )}
+        </div>
       </div>
 
-      {call.available ? (
-        <div className="bg-accent-foreground/5 dark:bg-accent-foreground/5 p-1 text-center border-b ">
-          <p className="text-muted-foreground text-xs">
-            {dateUtils.formatDuration(call.available)}
-          </p>
+      {call.available && call.available > 0 ? (
+        <div
+          className={`flex items-center justify-center gap-1.5 bg-soft/45 py-0.5 text-[10.5px] text-muted-ink tnum ${
+            !isLast ? "border-b border-line" : ""
+          }`}
+          title="Available wait time before this call"
+        >
+          <span>{formatDuration(call.available)} wait</span>
         </div>
       ) : null}
-    </>
+    </div>
   );
 };
